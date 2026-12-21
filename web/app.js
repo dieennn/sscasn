@@ -116,14 +116,33 @@ function isMobileFilters() {
   return window.matchMedia("(max-width: 900px)").matches;
 }
 
+/** Keep filter panel out of .layout grid on mobile so opening drawer never shifts main. */
+function placeFiltersForViewport() {
+  const panel = els.filtersPanel;
+  const scrim = els.filterScrim;
+  if (!panel) return;
+  const layout = document.querySelector(".layout");
+  const main = layout?.querySelector("main");
+  if (!layout || !main) return;
+  if (isMobileFilters()) {
+    if (scrim && scrim.parentElement !== document.body) document.body.appendChild(scrim);
+    if (panel.parentElement !== document.body) document.body.appendChild(panel);
+  } else {
+    closeFilters();
+    if (panel.parentElement !== layout) layout.insertBefore(panel, main);
+    if (scrim && scrim.parentElement !== document.body) document.body.insertBefore(scrim, layout);
+  }
+}
+
 function openFilters() {
-  document.body.classList.add("filters-open");
+  placeFiltersForViewport();
+  document.body.classList.add("filters-drawer-open");
   if (els.filterScrim) els.filterScrim.hidden = false;
   els.btnOpenFilters?.setAttribute("aria-expanded", "true");
 }
 
 function closeFilters() {
-  document.body.classList.remove("filters-open");
+  document.body.classList.remove("filters-drawer-open");
   if (els.filterScrim) els.filterScrim.hidden = true;
   els.btnOpenFilters?.setAttribute("aria-expanded", "false");
 }
@@ -913,11 +932,14 @@ function bind() {
   els.btnCloseFilters?.addEventListener("click", closeFilters);
   els.filterScrim?.addEventListener("click", closeFilters);
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && document.body.classList.contains("filters-open")) closeFilters();
+    if (e.key === "Escape" && document.body.classList.contains("filters-drawer-open")) closeFilters();
   });
   window.matchMedia("(max-width: 900px)").addEventListener("change", (e) => {
     if (!e.matches) closeFilters();
+    placeFiltersForViewport();
+    syncHeaderOffset();
   });
+  placeFiltersForViewport();
   els.apply.addEventListener("click", () => {
     for (const name of ["jabatan", "instansi"]) clearExactIfEdited(name);
     closeAllCombos();

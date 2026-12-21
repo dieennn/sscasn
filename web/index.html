@@ -23,8 +23,9 @@
       <div id="eventTabs" class="tabs" aria-label="Event seleksi"></div>
     </header>
 
+    <div id="filterScrim" class="filter-scrim" hidden></div>
+
     <div class="layout">
-      <div id="filterScrim" class="filter-scrim" hidden></div>
       <aside class="filters" id="filtersPanel">
         <div class="filters-head">
           <h2>Filter</h2>
@@ -106,7 +107,9 @@
         <div id="statusBar" class="status-bar">
           <div class="status-row">
             <p id="status">Memuat…</p>
-            <button type="button" class="primary filters-open" id="btnOpenFilters">Filter</button>
+            <button type="button" class="primary filters-open" id="btnOpenFilters" aria-expanded="false" aria-controls="filtersPanel">
+              Filter
+            </button>
           </div>
           <div id="loadProgress" class="load-progress" hidden>
             <div class="load-progress-bar" id="loadProgressBar"></div>

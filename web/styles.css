@@ -199,9 +199,27 @@ header p {
     max-width: none;
   }
 
+  /*
+    Mobile: layout 1 kolom (bukan grid). Drawer fixed di body,
+    overflow-x dikunci biar translate drawer tidak geser halaman.
+  */
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+
   .layout {
-    grid-template-columns: 1fr;
+    display: block;
     padding: 12px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .layout > main {
+    display: block;
+    width: 100%;
+    max-width: 100%;
   }
 
   .filters-open {
@@ -231,6 +249,7 @@ header p {
     bottom: 0;
     left: auto;
     width: min(360px, 92vw);
+    max-width: 92vw;
     max-height: none;
     height: 100dvh;
     margin: 0;
@@ -238,16 +257,20 @@ header p {
     border: none;
     border-left: 1px solid var(--line);
     z-index: 50;
-    transform: translateX(105%);
+    transform: translate3d(100%, 0, 0);
     transition: transform 0.2s ease;
     overscroll-behavior: contain;
+    pointer-events: none;
+    visibility: hidden;
   }
 
-  body.filters-open .filters {
-    transform: translateX(0);
+  body.filters-drawer-open .filters {
+    transform: translate3d(0, 0, 0);
+    pointer-events: auto;
+    visibility: visible;
   }
 
-  body.filters-open {
+  body.filters-drawer-open {
     overflow: hidden;
   }
 
