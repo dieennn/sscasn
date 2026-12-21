@@ -408,17 +408,6 @@ select {
   font-weight: 600;
 }
 
-.load-detail {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-
-.load-detail[hidden] {
-  display: none !important;
-}
-
 .load-progress {
   margin-top: 8px;
   height: 6px;

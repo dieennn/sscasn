@@ -75,7 +75,6 @@ const els = {
   status: $("#status"),
   loadProgress: $("#loadProgress"),
   loadProgressBar: $("#loadProgressBar"),
-  loadDetail: $("#loadDetail"),
   updateBanner: $("#updateBanner"),
   updateBannerText: $("#updateBannerText"),
   btnReloadData: $("#btnReloadData"),
@@ -413,18 +412,14 @@ function setLoadingUI(phase, { bytes = 0, total = 0, indeterminate = false } = {
   state.loadPhase = phase || "";
   state.loadBytes = bytes;
   state.loadTotal = total;
-  if (!els.loadProgress || !els.loadDetail) return;
+  if (!els.loadProgress) return;
   if (!phase) {
     els.loadProgress.hidden = true;
-    els.loadDetail.hidden = true;
     els.loadProgress.classList.remove("indeterminate");
     els.loadProgressBar.style.width = "0%";
-    els.loadDetail.textContent = "";
     return;
   }
   els.loadProgress.hidden = false;
-  els.loadDetail.hidden = false;
-  els.loadDetail.textContent = phase;
   if (indeterminate || !total) {
     els.loadProgress.classList.add("indeterminate");
     els.loadProgressBar.style.width = "40%";
@@ -432,11 +427,17 @@ function setLoadingUI(phase, { bytes = 0, total = 0, indeterminate = false } = {
     els.loadProgress.classList.remove("indeterminate");
     const pct = Math.max(1, Math.min(100, Math.round((bytes / total) * 100)));
     els.loadProgressBar.style.width = `${pct}%`;
-    const left = fmtBytes(bytes);
-    const right = fmtBytes(total);
-    // Jangan tampilkan bytes > total sebagai "lebih dari 100%" mentah
-    if (left && right) els.loadDetail.textContent = `${phase} · ${left} / ${right} (${pct}%)`;
   }
+}
+
+function loadingStatusText() {
+  const phase = state.loadPhase || "Memuat…";
+  const { loadBytes: bytes, loadTotal: total } = state;
+  if (total > 0 && bytes >= 0 && !/mengurai|menyiapkan|daftar/i.test(phase)) {
+    const pct = Math.max(1, Math.min(100, Math.round((bytes / Math.max(total, bytes || 1)) * 100)));
+    return `${phase} · ${fmtBytes(bytes) || "0 MB"} / ${fmtBytes(total)} (${pct}%)`;
+  }
+  return phase;
 }
 
 function updateStatus() {
@@ -448,7 +449,7 @@ function updateStatus() {
     } else if (v) active += 1;
   }
   if (state.loading) {
-    els.status.textContent = state.loadPhase || "Memuat data…";
+    els.status.textContent = loadingStatusText();
     return;
   }
   els.status.textContent =
@@ -466,7 +467,7 @@ async function fetchJsonWithProgress(url, label, expectedBytes = 0) {
   const res = await fetch(url, { cache: "no-cache" });
   if (!res.ok) throw new Error(`gagal load (${res.status})`);
   if (!res.body || !res.body.getReader) {
-    setLoadingUI(`${label} · mengurai JSON…`, { indeterminate: true });
+    setLoadingUI("Mengurai JSON…", { indeterminate: true });
     updateStatus();
     return res.json();
   }
@@ -486,11 +487,7 @@ async function fetchJsonWithProgress(url, label, expectedBytes = 0) {
     });
     updateStatus();
   }
-  setLoadingUI(`${label} · mengurai JSON…`, {
-    bytes: received,
-    total: hint > 0 ? Math.max(hint, received) : received,
-    indeterminate: true,
-  });
+  setLoadingUI("Mengurai JSON…", { indeterminate: true });
   updateStatus();
   const buf = new Uint8Array(received);
   let offset = 0;
@@ -776,10 +773,9 @@ async function loadEvent(eventId, { fromUrl, keepFilters } = {}) {
   state.persyaratanMap = null;
   state.persyaratanLoading = null;
   const sizeHint = ev.bytes || 0;
-  const sizeLabel = sizeHint ? ` (~${fmtBytes(sizeHint)})` : "";
-  const phaseLabel = `Mengunduh formasi${sizeLabel}`;
+  const phaseLabel = sizeHint ? `Mengunduh formasi (~${fmtBytes(sizeHint)})` : "Mengunduh formasi";
   els.list.classList.add("loading-state");
-  els.list.innerHTML = `<p class="empty">${phaseLabel}…</p>`;
+  els.list.innerHTML = `<p class="empty">Memuat formasi…</p>`;
   els.more.hidden = true;
   setLoadingUI(phaseLabel, {
     total: sizeHint,
