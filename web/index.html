@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Filter Formasi SSCASN (lokal)</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header>
+      <div class="header-row">
+        <div>
+          <h1>Filter Formasi SSCASN — lokal</h1>
+          <p>
+            Data dari API publik BKN, difilter di browser. Lokasi &amp; jobdesc bisa dicari tanpa buka detail dulu.
+          </p>
+        </div>
+        <div class="sync-box">
+          <p id="syncInfo" class="sync-info">Sync: …</p>
+          <button type="button" class="ghost" id="btnSync" hidden>Sync data</button>
+        </div>
+      </div>
+      <div id="eventTabs" class="tabs" aria-label="Event seleksi"></div>
+    </header>
+
+    <div class="layout">
+      <aside class="filters">
+        <h2>Filter</h2>
+
+        <label class="field">
+          <span>Nama jabatan</span>
+          <div class="combo" data-combo="jabatan">
+            <input id="qJabatan" type="text" placeholder="Ketik / pilih jabatan" autocomplete="off" />
+            <ul class="combo-list" hidden></ul>
+          </div>
+        </label>
+
+        <label class="field">
+          <span>Lokasi formasi (keyword)</span>
+          <div class="combo" data-combo="lokasi">
+            <input id="qLokasi" type="search" placeholder="contoh: semarang, jakarta timur, papua" autocomplete="off" />
+            <ul class="combo-list" hidden></ul>
+          </div>
+        </label>
+
+        <label class="field">
+          <span>Nama pendidikan (keyword)</span>
+          <div class="combo" data-combo="pendidikan">
+            <input id="qPendidikan" type="search" placeholder="contoh: sistem informasi, s-1 informatika" autocomplete="off" />
+            <ul class="combo-list" hidden></ul>
+          </div>
+        </label>
+
+        <label class="field">
+          <span>Instansi (include)</span>
+          <div class="combo" data-combo="instansi">
+            <input id="qInstansi" type="text" placeholder="Ketik / pilih instansi" autocomplete="off" />
+            <ul class="combo-list" hidden></ul>
+          </div>
+        </label>
+
+        <div class="field">
+          <span>Exclude instansi</span>
+          <div class="combo" data-combo="excludeInstansi">
+            <input id="qExcludeInstansi" type="text" placeholder="Pilih instansi untuk disembunyikan" autocomplete="off" />
+            <ul class="combo-list" hidden></ul>
+          </div>
+          <div id="excludeChips" class="chips" aria-live="polite"></div>
+        </div>
+
+        <label class="field">
+          <span>Jobdesc / uraian</span>
+          <input id="qJobdesc" type="search" placeholder="kata di deskripsi tugas" autocomplete="off" />
+        </label>
+
+        <label class="field">
+          <span>Jenis formasi</span>
+          <select id="qJenis"></select>
+        </label>
+
+        <label class="field">
+          <span>Formasi disabilitas</span>
+          <select id="qDisabilitas">
+            <option value="">Semua</option>
+            <option value="1">Khusus disabilitas</option>
+            <option value="0">Non-disabilitas / n/a</option>
+          </select>
+        </label>
+
+        <div class="actions">
+          <button type="button" class="ghost" id="reset">Reset</button>
+          <button type="button" class="primary" id="apply">Terapkan</button>
+        </div>
+      </aside>
+
+      <main>
+        <div id="statusBar" class="status-bar">
+          <p id="status">Memuat…</p>
+        </div>
+        <div id="list" class="list"></div>
+        <button type="button" id="more">Muat lagi</button>
+      </main>
+    </div>
+
+    <dialog id="detail">
+      <button type="button" id="detailClose" aria-label="Tutup">Tutup</button>
+      <div class="dialog-inner" id="detailBody"></div>
+    </dialog>
+
+    <dialog id="syncDialog">
+      <form method="dialog" class="dialog-inner sync-form" id="syncForm">
+        <h2>Sync data dari BKN</h2>
+        <p class="hint">Butuh PIN. Download ulang API publik lalu rebuild index. Ukuran dump mentah nasional biasanya ~70MB (bisa berubah); proses bisa beberapa menit.</p>
+        <label class="field">
+          <span>PIN</span>
+          <input id="syncPin" type="password" autocomplete="current-password" required />
+        </label>
+        <p id="syncMsg" class="hint"></p>
+        <div class="actions">
+          <button type="button" class="ghost" id="syncCancel" value="cancel">Batal</button>
+          <button type="submit" class="primary" id="syncSubmit">Mulai sync</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

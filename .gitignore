@@ -1,0 +1,18 @@
+# secrets / local
+.sync-pin
+.env
+.env.*
+
+# raw API dumps (besar; rebuild lewat Action / refresh.mjs)
+api-rekrutmen.bkn.go.id/
+
+# RE / scratch
+assets/
+sample-formasi-nasional-3.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/

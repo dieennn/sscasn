@@ -1,0 +1,56 @@
+{
+  "fetchedAt": "2026-12-20T23:22:04.182Z",
+  "endpoints": {
+    "events": "GET https://api-rekrutmen.bkn.go.id/portal/api/event",
+    "formasiByEvent": "GET https://api-rekrutmen.bkn.go.id/portal/api/spf/{event_id}"
+  },
+  "events": [
+    {
+      "event_id": "01a10b29-e7be-70f1-bf52-9abbb8d40000",
+      "nama_event": "Seleksi CASN Guru Agama Sekolah Rakyat 2026",
+      "records": 258,
+      "bytes": 1028426
+    },
+    {
+      "event_id": "01a1f6d0-b9de-7098-8ffc-ea929f5ad285",
+      "nama_event": "Seleksi CASN Nasional 2026",
+      "records": 28683,
+      "bytes": 70382115
+    },
+    {
+      "event_id": "2a088b36-5cfe-40b5-ba85-331076b90411",
+      "nama_event": "Seleksi CASN Sekolah Rakyat 2026",
+      "records": 1754,
+      "bytes": 4518952
+    }
+  ],
+  "recordFields": [
+    "id",
+    "event_id",
+    "nama_event",
+    "rekrutmen_id",
+    "instansi",
+    "jenis_pengadaan",
+    "jenis_formasi",
+    "periode",
+    "jabatan_kode",
+    "nama_jabatan",
+    "group_pendidikan",
+    "nama_pendidikan",
+    "lokasi_formasi",
+    "is_disabilitas",
+    "jumlah",
+    "usia_min",
+    "usia_max",
+    "jobdesc",
+    "penghasilan_min",
+    "penghasilan_max",
+    "is_butuh_str",
+    "persyaratan"
+  ],
+  "cache": {
+    "indexedDB": "portal-sscasn / objectStore kv",
+    "keyPrefix": "formasi-cache:",
+    "ttlMs": 900000
+  }
+}
