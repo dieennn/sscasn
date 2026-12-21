@@ -47,8 +47,19 @@ const state = {
   persyaratanMap: null,
   persyaratanLoading: null,
   syncedAt: null,
+  builtAt: null,
+  sessionBuiltAt: null,
   syncing: false,
+  loadPhase: "",
+  loadBytes: 0,
+  loadTotal: 0,
+  updateAvailable: false,
+  updateRemoteBuiltAt: null,
+  dismissedBuiltAt: null,
+  updateCheckTimer: null,
 };
+
+const DATA_SESSION_KEY = "sscasn:sessionBuiltAt";
 
 const els = {
   eventTabs: $("#eventTabs"),
@@ -62,6 +73,13 @@ const els = {
   qJenis: $("#qJenis"),
   qDisabilitas: $("#qDisabilitas"),
   status: $("#status"),
+  loadProgress: $("#loadProgress"),
+  loadProgressBar: $("#loadProgressBar"),
+  loadDetail: $("#loadDetail"),
+  updateBanner: $("#updateBanner"),
+  updateBannerText: $("#updateBannerText"),
+  btnReloadData: $("#btnReloadData"),
+  btnDismissUpdate: $("#btnDismissUpdate"),
   list: $("#list"),
   more: $("#more"),
   reset: $("#reset"),
@@ -345,6 +363,42 @@ function applyUrlToForm(u) {
   renderExcludeChips();
 }
 
+function fmtBytes(n) {
+  if (!Number.isFinite(n) || n <= 0) return "";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function setLoadingUI(phase, { bytes = 0, total = 0, indeterminate = false } = {}) {
+  state.loadPhase = phase || "";
+  state.loadBytes = bytes;
+  state.loadTotal = total;
+  if (!els.loadProgress || !els.loadDetail) return;
+  if (!phase) {
+    els.loadProgress.hidden = true;
+    els.loadDetail.hidden = true;
+    els.loadProgress.classList.remove("indeterminate");
+    els.loadProgressBar.style.width = "0%";
+    els.loadDetail.textContent = "";
+    return;
+  }
+  els.loadProgress.hidden = false;
+  els.loadDetail.hidden = false;
+  els.loadDetail.textContent = phase;
+  if (indeterminate || !total) {
+    els.loadProgress.classList.add("indeterminate");
+    els.loadProgressBar.style.width = "40%";
+  } else {
+    els.loadProgress.classList.remove("indeterminate");
+    const pct = Math.max(2, Math.min(100, Math.round((bytes / total) * 100)));
+    els.loadProgressBar.style.width = `${pct}%`;
+    const left = fmtBytes(bytes);
+    const right = fmtBytes(total);
+    if (left && right) els.loadDetail.textContent = `${phase} · ${left} / ${right} (${pct}%)`;
+  }
+}
+
 function updateStatus() {
   const f = currentFilters();
   let active = 0;
@@ -353,11 +407,105 @@ function updateStatus() {
       if (v) active += 1;
     } else if (v) active += 1;
   }
-  els.status.textContent = state.loading
-    ? "Memuat…"
-    : `${state.filtered.length.toLocaleString("id-ID")} / ${state.rows.length.toLocaleString("id-ID")} formasi` +
-      (active ? ` · ${active} filter aktif` : "") +
-      (f.excludeCount ? ` · exclude ${f.excludeCount} instansi` : "");
+  if (state.loading) {
+    els.status.textContent = state.loadPhase || "Memuat data…";
+    return;
+  }
+  els.status.textContent =
+    `${state.filtered.length.toLocaleString("id-ID")} / ${state.rows.length.toLocaleString("id-ID")} formasi` +
+    (active ? ` · ${active} filter aktif` : "") +
+    (f.excludeCount ? ` · exclude ${f.excludeCount} instansi` : "");
+}
+
+async function fetchJsonWithProgress(url, label, expectedBytes = 0) {
+  setLoadingUI(label, { indeterminate: !expectedBytes, total: expectedBytes });
+  updateStatus();
+  const res = await fetch(url, { cache: "no-cache" });
+  if (!res.ok) throw new Error(`gagal load (${res.status})`);
+  const total = Number(res.headers.get("content-length")) || expectedBytes || 0;
+  if (!res.body || !res.body.getReader) {
+    setLoadingUI(`${label} · mengurai JSON…`, { indeterminate: true });
+    updateStatus();
+    return res.json();
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let received = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.byteLength;
+    setLoadingUI(`Mengunduh ${label}`, { bytes: received, total, indeterminate: !total });
+    updateStatus();
+  }
+  setLoadingUI(`Mengurai ${label}…`, { bytes: received, total: received || total, indeterminate: true });
+  updateStatus();
+  const buf = new Uint8Array(received);
+  let offset = 0;
+  for (const c of chunks) {
+    buf.set(c, offset);
+    offset += c.byteLength;
+  }
+  return JSON.parse(new TextDecoder("utf-8").decode(buf));
+}
+
+function rememberSessionBuiltAt(builtAt) {
+  state.sessionBuiltAt = builtAt || null;
+  try {
+    if (builtAt) sessionStorage.setItem(DATA_SESSION_KEY, builtAt);
+  } catch {
+    /* ignore */
+  }
+}
+
+function readSessionBuiltAt() {
+  try {
+    return sessionStorage.getItem(DATA_SESSION_KEY) || state.sessionBuiltAt || null;
+  } catch {
+    return state.sessionBuiltAt;
+  }
+}
+
+function showUpdateBanner(remoteBuiltAt) {
+  if (state.dismissedBuiltAt && state.dismissedBuiltAt === remoteBuiltAt) return;
+  state.updateAvailable = true;
+  state.updateRemoteBuiltAt = remoteBuiltAt;
+  if (!els.updateBanner) return;
+  els.updateBanner.hidden = false;
+  const when = fmtSyncTime(remoteBuiltAt);
+  els.updateBannerText.textContent = `Data baru di server (dibangun ${when}). Halaman ini masih pakai data lama di memori/cache.`;
+  syncHeaderOffset();
+}
+
+function hideUpdateBanner({ dismiss = false } = {}) {
+  if (dismiss && state.updateRemoteBuiltAt) state.dismissedBuiltAt = state.updateRemoteBuiltAt;
+  state.updateAvailable = false;
+  if (els.updateBanner) els.updateBanner.hidden = true;
+  syncHeaderOffset();
+}
+
+async function checkRemoteDataVersion() {
+  if (state.loading || state.syncing) return;
+  try {
+    const res = await fetch(dataUrl(`data/events.json?_=${Date.now()}`), { cache: "no-store" });
+    if (!res.ok) return;
+    const man = await res.json();
+    const remote = man.builtAt || man.syncedAt || null;
+    const local = state.builtAt || state.syncedAt || readSessionBuiltAt();
+    if (remote && local && remote !== local) showUpdateBanner(remote);
+    else if (remote && local && remote === local) hideUpdateBanner();
+  } catch {
+    /* ignore */
+  }
+}
+
+function startUpdatePolling() {
+  if (state.updateCheckTimer) clearInterval(state.updateCheckTimer);
+  state.updateCheckTimer = setInterval(checkRemoteDataVersion, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkRemoteDataVersion();
+  });
 }
 
 function cardHtml(r) {
@@ -522,58 +670,102 @@ function sortEvents(events) {
 }
 
 async function loadEvents() {
-  const res = await fetch(dataUrl("data/events.json"));
-  if (!res.ok) throw new Error("events.json belum ada. Jalankan: node scripts/build-index.mjs");
-  const man = await res.json();
-  state.events = sortEvents(man.events || []);
-  state.syncedAt = man.syncedAt || man.builtAt || null;
-  updateSyncInfo();
-  els.eventTabs.innerHTML = state.events
-    .map(
-      (e, i) =>
-        `<button type="button" class="tab${i === 0 ? " active" : ""}" data-id="${e.event_id}">${escapeHtml(
-          e.nama_event
-        )} <small>${e.records.toLocaleString("id-ID")}</small></button>`
-    )
-    .join("");
-  syncHeaderOffset();
-  await refreshSyncStatus();
-  const fromUrl = readFiltersFromUrl();
-  const startId =
-    (fromUrl.eventId && state.events.some((e) => e.event_id === fromUrl.eventId) && fromUrl.eventId) ||
-    state.events[0]?.event_id;
-  if (startId) await loadEvent(startId, { fromUrl });
+  state.loading = true;
+  setLoadingUI("Memuat daftar event…", { indeterminate: true });
+  updateStatus();
+  els.list.classList.add("loading-state");
+  els.list.innerHTML = `<p class="empty">Menyiapkan data formasi…</p>`;
+  els.more.hidden = true;
+  try {
+    const man = await fetchJsonWithProgress(dataUrl("data/events.json"), "daftar event");
+    state.events = sortEvents(man.events || []);
+    state.syncedAt = man.syncedAt || man.builtAt || null;
+    state.builtAt = man.builtAt || man.syncedAt || null;
+    rememberSessionBuiltAt(state.builtAt);
+    hideUpdateBanner();
+    updateSyncInfo();
+    els.eventTabs.innerHTML = state.events
+      .map(
+        (e, i) =>
+          `<button type="button" class="tab${i === 0 ? " active" : ""}" data-id="${e.event_id}">${escapeHtml(
+            e.nama_event
+          )} <small>${e.records.toLocaleString("id-ID")}</small></button>`
+      )
+      .join("");
+    syncHeaderOffset();
+    await refreshSyncStatus();
+    const fromUrl = readFiltersFromUrl();
+    const startId =
+      (fromUrl.eventId && state.events.some((e) => e.event_id === fromUrl.eventId) && fromUrl.eventId) ||
+      state.events[0]?.event_id;
+    if (startId) await loadEvent(startId, { fromUrl });
+    else {
+      state.loading = false;
+      setLoadingUI("");
+      updateStatus();
+      els.list.classList.remove("loading-state");
+    }
+  } catch (err) {
+    state.loading = false;
+    setLoadingUI("");
+    updateStatus();
+    els.list.classList.remove("loading-state");
+    els.list.innerHTML = `<p class="empty">${escapeHtml(err.message || String(err))}</p>`;
+    throw err;
+  }
 }
 
 async function loadEvent(eventId, { fromUrl, keepFilters } = {}) {
   state.loading = true;
   state.eventId = eventId;
-  updateStatus();
   $$(".tab").forEach((b) => b.classList.toggle("active", b.dataset.id === eventId));
   const ev = state.events.find((e) => e.event_id === eventId);
+  if (!ev) throw new Error("event tidak ditemukan");
   state.persyaratanFile = ev.persyaratanFile || "";
   state.persyaratanMap = null;
   state.persyaratanLoading = null;
-  const res = await fetch(dataUrl(`data/${ev.file}`));
-  if (!res.ok) throw new Error("gagal load " + ev.file);
-  state.rows = await res.json();
-  state.exact = { jabatan: null, instansi: null };
-  // keep excludeInstansi across event switch (same names often useful)
-  state.loading = false;
-  rebuildOptions();
-  if (fromUrl) {
-    state.suppressUrlWrite = true;
-    applyUrlToForm(fromUrl);
-    applyFilter({ skipUrl: true });
-    state.suppressUrlWrite = false;
-    writeFiltersToUrl();
-  } else if (!keepFilters) {
-    // tab switch: keep current form filters + exclude
-    applyFilter();
-  } else {
-    applyFilter();
+  const sizeHint = ev.bytes || 0;
+  const sizeLabel = sizeHint ? ` (~${fmtBytes(sizeHint)})` : "";
+  els.list.classList.add("loading-state");
+  els.list.innerHTML = `<p class="empty">Mengunduh formasi${sizeLabel}…</p>`;
+  els.more.hidden = true;
+  setLoadingUI(`Mengunduh formasi${sizeLabel}`, {
+    total: sizeHint,
+    indeterminate: !sizeHint,
+  });
+  updateStatus();
+  try {
+    state.rows = await fetchJsonWithProgress(
+      dataUrl(`data/${ev.file}`),
+      `formasi ${ev.nama_event || ""}`.trim(),
+      sizeHint
+    );
+    setLoadingUI("Menyiapkan filter…", { indeterminate: true });
+    updateStatus();
+    state.exact = { jabatan: null, instansi: null };
+    // keep excludeInstansi across event switch (same names often useful)
+    rebuildOptions();
+    state.loading = false;
+    setLoadingUI("");
+    els.list.classList.remove("loading-state");
+    if (fromUrl) {
+      state.suppressUrlWrite = true;
+      applyUrlToForm(fromUrl);
+      applyFilter({ skipUrl: true });
+      state.suppressUrlWrite = false;
+      writeFiltersToUrl();
+    } else {
+      applyFilter();
+    }
+    syncHeaderOffset();
+  } catch (err) {
+    state.loading = false;
+    setLoadingUI("");
+    updateStatus();
+    els.list.classList.remove("loading-state");
+    els.list.innerHTML = `<p class="empty">${escapeHtml(err.message || String(err))}</p>`;
+    throw err;
   }
-  syncHeaderOffset();
 }
 
 function bindComboField(name, { onPick, onEnterFree } = {}) {
@@ -803,9 +995,15 @@ function bind() {
     }
   });
   els.detailClose.addEventListener("click", () => els.detail.close());
+  els.btnReloadData?.addEventListener("click", () => {
+    hideUpdateBanner();
+    location.reload();
+  });
+  els.btnDismissUpdate?.addEventListener("click", () => hideUpdateBanner({ dismiss: true }));
   bindCombos();
   syncHeaderOffset();
   window.addEventListener("resize", syncHeaderOffset);
+  startUpdatePolling();
 }
 
 bind();
