@@ -57,6 +57,8 @@ const state = {
   updateRemoteBuiltAt: null,
   dismissedBuiltAt: null,
   updateCheckTimer: null,
+  /** null=belum dicek, true=ada serve.mjs, false=static/Pages/Live Server */
+  syncApi: null,
 };
 
 const DATA_SESSION_KEY = "sscasn:sessionBuiltAt";
@@ -612,21 +614,40 @@ function updateSyncInfo() {
 }
 
 async function refreshSyncStatus() {
+  // Hanya relevan untuk `node scripts/serve.mjs`. Pages / Live Server → skip (hindari 404 berulang).
+  if (state.syncApi === false) {
+    if (els.btnSync) els.btnSync.hidden = true;
+    updateSyncInfo();
+    return;
+  }
   try {
     const res = await fetch("/api/sync-status", { cache: "no-store" });
     if (res.ok) {
+      state.syncApi = true;
       const j = await res.json();
       state.syncedAt = j.syncedAt || state.syncedAt;
       state.syncing = !!j.syncing;
       if (els.btnSync) els.btnSync.hidden = false;
     } else {
-      // GitHub Pages / static: no sync API
+      state.syncApi = false;
       if (els.btnSync) els.btnSync.hidden = true;
     }
   } catch {
+    state.syncApi = false;
     if (els.btnSync) els.btnSync.hidden = true;
   }
   updateSyncInfo();
+}
+
+function setUiBusy(busy) {
+  $$(".tab").forEach((b) => {
+    b.disabled = !!busy;
+    b.setAttribute("aria-disabled", busy ? "true" : "false");
+  });
+  if (els.apply) els.apply.disabled = !!busy;
+  if (els.reset) els.reset.disabled = !!busy;
+  if (els.btnOpenFilters) els.btnOpenFilters.disabled = !!busy;
+  if (els.more) els.more.disabled = !!busy;
 }
 
 async function ensurePersyaratan() {
@@ -719,13 +740,14 @@ function sortEvents(events) {
 
 async function loadEvents() {
   state.loading = true;
+  setUiBusy(true);
   setLoadingUI("Memuat daftar event…", { indeterminate: true });
   updateStatus();
   els.list.classList.add("loading-state");
   els.list.innerHTML = `<p class="empty">Menyiapkan data formasi…</p>`;
   els.more.hidden = true;
   try {
-    const man = await fetchJsonWithProgress(dataUrl("data/events.json"), "daftar event");
+    const man = await fetchJsonWithProgress(dataUrl("data/events.json"), "Memuat daftar event");
     state.events = sortEvents(man.events || []);
     state.syncedAt = man.syncedAt || man.builtAt || null;
     state.builtAt = man.builtAt || man.syncedAt || null;
@@ -735,7 +757,7 @@ async function loadEvents() {
     els.eventTabs.innerHTML = state.events
       .map(
         (e, i) =>
-          `<button type="button" class="tab${i === 0 ? " active" : ""}" data-id="${e.event_id}">${escapeHtml(
+          `<button type="button" class="tab${i === 0 ? " active" : ""}" data-id="${e.event_id}" disabled aria-disabled="true">${escapeHtml(
             e.nama_event
           )} <small>${e.records.toLocaleString("id-ID")}</small></button>`
       )
@@ -750,12 +772,14 @@ async function loadEvents() {
     else {
       state.loading = false;
       setLoadingUI("");
+      setUiBusy(false);
       updateStatus();
       els.list.classList.remove("loading-state");
     }
   } catch (err) {
     state.loading = false;
     setLoadingUI("");
+    setUiBusy(false);
     updateStatus();
     els.list.classList.remove("loading-state");
     els.list.innerHTML = `<p class="empty">${escapeHtml(err.message || String(err))}</p>`;
@@ -764,7 +788,9 @@ async function loadEvents() {
 }
 
 async function loadEvent(eventId, { fromUrl, keepFilters } = {}) {
+  if (state.loading && state.eventId && state.eventId !== eventId) return;
   state.loading = true;
+  setUiBusy(true);
   state.eventId = eventId;
   $$(".tab").forEach((b) => b.classList.toggle("active", b.dataset.id === eventId));
   const ev = state.events.find((e) => e.event_id === eventId);
@@ -791,6 +817,7 @@ async function loadEvent(eventId, { fromUrl, keepFilters } = {}) {
     rebuildOptions();
     state.loading = false;
     setLoadingUI("");
+    setUiBusy(false);
     els.list.classList.remove("loading-state");
     if (fromUrl) {
       state.suppressUrlWrite = true;
@@ -805,6 +832,7 @@ async function loadEvent(eventId, { fromUrl, keepFilters } = {}) {
   } catch (err) {
     state.loading = false;
     setLoadingUI("");
+    setUiBusy(false);
     updateStatus();
     els.list.classList.remove("loading-state");
     els.list.innerHTML = `<p class="empty">${escapeHtml(err.message || String(err))}</p>`;
@@ -931,7 +959,8 @@ async function pollSyncUntilDone() {
 function bind() {
   els.eventTabs.addEventListener("click", (e) => {
     const b = e.target.closest(".tab");
-    if (b) loadEvent(b.dataset.id, { keepFilters: true });
+    if (!b || b.disabled || state.loading) return;
+    loadEvent(b.dataset.id, { keepFilters: true });
   });
   els.btnOpenFilters?.addEventListener("click", openFilters);
   els.btnCloseFilters?.addEventListener("click", closeFilters);

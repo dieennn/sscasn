@@ -122,6 +122,11 @@ header p {
   color: var(--primary-ink);
 }
 
+.tab:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .tab.active small {
   color: rgb(255 255 255 / 80%);
 }
