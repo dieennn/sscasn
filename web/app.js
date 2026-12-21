@@ -59,6 +59,8 @@ const state = {
   updateCheckTimer: null,
   /** null=belum dicek, true=ada serve.mjs, false=static/Pages/Live Server */
   syncApi: null,
+  /** cache formasi per event di sesi tab (hindari unduh ulang saat ganti tab) */
+  eventCache: new Map(),
 };
 
 const DATA_SESSION_KEY = "sscasn:sessionBuiltAt";
@@ -662,6 +664,9 @@ async function ensurePersyaratan() {
     .then((map) => {
       state.persyaratanMap = map;
       state.persyaratanLoading = null;
+      const cached = state.eventCache.get(state.eventId);
+      if (cached) cached.persyaratanMap = map;
+      else state.eventCache.set(state.eventId, { rows: state.rows, persyaratanMap: map });
       return map;
     })
     .catch((err) => {
@@ -753,6 +758,7 @@ async function loadEvents() {
     state.builtAt = man.builtAt || man.syncedAt || null;
     rememberSessionBuiltAt(state.builtAt);
     hideUpdateBanner();
+    state.eventCache.clear();
     updateSyncInfo();
     els.eventTabs.innerHTML = state.events
       .map(
@@ -787,17 +793,47 @@ async function loadEvents() {
   }
 }
 
-async function loadEvent(eventId, { fromUrl, keepFilters } = {}) {
+function applyLoadedEvent(fromUrl) {
+  state.exact = { jabatan: null, instansi: null };
+  // keep excludeInstansi across event switch (same names often useful)
+  rebuildOptions();
+  state.loading = false;
+  setLoadingUI("");
+  setUiBusy(false);
+  els.list.classList.remove("loading-state");
+  if (fromUrl) {
+    state.suppressUrlWrite = true;
+    applyUrlToForm(fromUrl);
+    applyFilter({ skipUrl: true });
+    state.suppressUrlWrite = false;
+    writeFiltersToUrl();
+  } else {
+    applyFilter();
+  }
+  syncHeaderOffset();
+}
+
+async function loadEvent(eventId, { fromUrl, keepFilters, force } = {}) {
   if (state.loading && state.eventId && state.eventId !== eventId) return;
-  state.loading = true;
-  setUiBusy(true);
-  state.eventId = eventId;
-  $$(".tab").forEach((b) => b.classList.toggle("active", b.dataset.id === eventId));
   const ev = state.events.find((e) => e.event_id === eventId);
   if (!ev) throw new Error("event tidak ditemukan");
+
+  state.eventId = eventId;
+  $$(".tab").forEach((b) => b.classList.toggle("active", b.dataset.id === eventId));
   state.persyaratanFile = ev.persyaratanFile || "";
-  state.persyaratanMap = null;
   state.persyaratanLoading = null;
+
+  const cached = !force ? state.eventCache.get(eventId) : null;
+  if (cached) {
+    state.rows = cached.rows;
+    state.persyaratanMap = cached.persyaratanMap || null;
+    applyLoadedEvent(fromUrl);
+    return;
+  }
+
+  state.loading = true;
+  setUiBusy(true);
+  state.persyaratanMap = null;
   const sizeHint = ev.bytes || 0;
   const phaseLabel = sizeHint ? `Mengunduh formasi (~${fmtBytes(sizeHint)})` : "Mengunduh formasi";
   els.list.classList.add("loading-state");
@@ -809,26 +845,12 @@ async function loadEvent(eventId, { fromUrl, keepFilters } = {}) {
   });
   updateStatus();
   try {
-    state.rows = await fetchJsonWithProgress(dataUrl(`data/${ev.file}`), phaseLabel, sizeHint);
+    const rows = await fetchJsonWithProgress(dataUrl(`data/${ev.file}`), phaseLabel, sizeHint);
+    state.rows = rows;
+    state.eventCache.set(eventId, { rows, persyaratanMap: null });
     setLoadingUI("Menyiapkan filter…", { indeterminate: true });
     updateStatus();
-    state.exact = { jabatan: null, instansi: null };
-    // keep excludeInstansi across event switch (same names often useful)
-    rebuildOptions();
-    state.loading = false;
-    setLoadingUI("");
-    setUiBusy(false);
-    els.list.classList.remove("loading-state");
-    if (fromUrl) {
-      state.suppressUrlWrite = true;
-      applyUrlToForm(fromUrl);
-      applyFilter({ skipUrl: true });
-      state.suppressUrlWrite = false;
-      writeFiltersToUrl();
-    } else {
-      applyFilter();
-    }
-    syncHeaderOffset();
+    applyLoadedEvent(fromUrl);
   } catch (err) {
     state.loading = false;
     setLoadingUI("");
@@ -1084,6 +1106,7 @@ function bind() {
   els.detailClose.addEventListener("click", () => els.detail.close());
   els.btnReloadData?.addEventListener("click", () => {
     hideUpdateBanner();
+    state.eventCache.clear();
     location.reload();
   });
   els.btnDismissUpdate?.addEventListener("click", () => hideUpdateBanner({ dismiss: true }));
