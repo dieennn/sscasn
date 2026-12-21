@@ -430,10 +430,11 @@ function setLoadingUI(phase, { bytes = 0, total = 0, indeterminate = false } = {
     els.loadProgressBar.style.width = "40%";
   } else {
     els.loadProgress.classList.remove("indeterminate");
-    const pct = Math.max(2, Math.min(100, Math.round((bytes / total) * 100)));
+    const pct = Math.max(1, Math.min(100, Math.round((bytes / total) * 100)));
     els.loadProgressBar.style.width = `${pct}%`;
     const left = fmtBytes(bytes);
     const right = fmtBytes(total);
+    // Jangan tampilkan bytes > total sebagai "lebih dari 100%" mentah
     if (left && right) els.loadDetail.textContent = `${phase} · ${left} / ${right} (${pct}%)`;
   }
 }
@@ -457,11 +458,13 @@ function updateStatus() {
 }
 
 async function fetchJsonWithProgress(url, label, expectedBytes = 0) {
-  setLoadingUI(label, { indeterminate: !expectedBytes, total: expectedBytes });
+  // expectedBytes = ukuran file asli (manifest). Content-Length di Pages sering
+  // ukuran gzip (~2–3MB) sementara reader sudah decode (~31MB) → jangan pakai CL.
+  const hint = expectedBytes > 0 ? expectedBytes : 0;
+  setLoadingUI(label, { indeterminate: !hint, total: hint, bytes: 0 });
   updateStatus();
   const res = await fetch(url, { cache: "no-cache" });
   if (!res.ok) throw new Error(`gagal load (${res.status})`);
-  const total = Number(res.headers.get("content-length")) || expectedBytes || 0;
   if (!res.body || !res.body.getReader) {
     setLoadingUI(`${label} · mengurai JSON…`, { indeterminate: true });
     updateStatus();
@@ -475,10 +478,19 @@ async function fetchJsonWithProgress(url, label, expectedBytes = 0) {
     if (done) break;
     chunks.push(value);
     received += value.byteLength;
-    setLoadingUI(`Mengunduh ${label}`, { bytes: received, total, indeterminate: !total });
+    const total = hint > 0 ? Math.max(hint, received) : 0;
+    setLoadingUI(label, {
+      bytes: received,
+      total,
+      indeterminate: !total,
+    });
     updateStatus();
   }
-  setLoadingUI(`Mengurai ${label}…`, { bytes: received, total: received || total, indeterminate: true });
+  setLoadingUI(`${label} · mengurai JSON…`, {
+    bytes: received,
+    total: hint > 0 ? Math.max(hint, received) : received,
+    indeterminate: true,
+  });
   updateStatus();
   const buf = new Uint8Array(received);
   let offset = 0;
@@ -765,20 +777,17 @@ async function loadEvent(eventId, { fromUrl, keepFilters } = {}) {
   state.persyaratanLoading = null;
   const sizeHint = ev.bytes || 0;
   const sizeLabel = sizeHint ? ` (~${fmtBytes(sizeHint)})` : "";
+  const phaseLabel = `Mengunduh formasi${sizeLabel}`;
   els.list.classList.add("loading-state");
-  els.list.innerHTML = `<p class="empty">Mengunduh formasi${sizeLabel}…</p>`;
+  els.list.innerHTML = `<p class="empty">${phaseLabel}…</p>`;
   els.more.hidden = true;
-  setLoadingUI(`Mengunduh formasi${sizeLabel}`, {
+  setLoadingUI(phaseLabel, {
     total: sizeHint,
     indeterminate: !sizeHint,
   });
   updateStatus();
   try {
-    state.rows = await fetchJsonWithProgress(
-      dataUrl(`data/${ev.file}`),
-      `formasi ${ev.nama_event || ""}`.trim(),
-      sizeHint
-    );
+    state.rows = await fetchJsonWithProgress(dataUrl(`data/${ev.file}`), phaseLabel, sizeHint);
     setLoadingUI("Menyiapkan filter…", { indeterminate: true });
     updateStatus();
     state.exact = { jabatan: null, instansi: null };
