@@ -135,12 +135,6 @@ header p {
   margin: 0 auto;
 }
 
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
-}
-
 .filters {
   background: var(--card);
   border: 1px solid var(--line);
@@ -156,9 +150,134 @@ header p {
   z-index: 5;
 }
 
+.filters-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 .filters h2 {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 1rem;
+}
+
+.filters-close {
+  display: none;
+}
+
+.filters-open {
+  display: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.filter-scrim {
+  display: none;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .header-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sync-box {
+    justify-items: start;
+  }
+
+  .sync-info {
+    text-align: left;
+    max-width: none;
+  }
+
+  .layout {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+
+  .filters-open {
+    display: inline-flex;
+  }
+
+  .filters-close {
+    display: inline-flex;
+  }
+
+  .filter-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgb(15 23 42 / 45%);
+  }
+
+  .filter-scrim[hidden] {
+    display: none !important;
+  }
+
+  .filters {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    width: min(360px, 92vw);
+    max-height: none;
+    height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+    border: none;
+    border-left: 1px solid var(--line);
+    z-index: 50;
+    transform: translateX(105%);
+    transition: transform 0.2s ease;
+    overscroll-behavior: contain;
+  }
+
+  body.filters-open .filters {
+    transform: translateX(0);
+  }
+
+  body.filters-open {
+    overflow: hidden;
+  }
+
+  .status-bar {
+    top: var(--header-h);
+  }
+
+  .update-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 520px) {
+  header h1 {
+    font-size: 1rem;
+  }
+
+  header p {
+    font-size: 0.8rem;
+  }
+
+  .tab {
+    padding: 7px 10px;
+    font-size: 0.85rem;
+  }
+
+  .card {
+    padding: 12px;
+  }
 }
 
 .field {

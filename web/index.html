@@ -24,8 +24,12 @@
     </header>
 
     <div class="layout">
-      <aside class="filters">
-        <h2>Filter</h2>
+      <div id="filterScrim" class="filter-scrim" hidden></div>
+      <aside class="filters" id="filtersPanel">
+        <div class="filters-head">
+          <h2>Filter</h2>
+          <button type="button" class="ghost filters-close" id="btnCloseFilters" aria-label="Tutup filter">Tutup</button>
+        </div>
 
         <label class="field">
           <span>Nama jabatan</span>
@@ -100,7 +104,10 @@
           <button type="button" class="ghost" id="btnDismissUpdate" aria-label="Tutup">Nanti</button>
         </div>
         <div id="statusBar" class="status-bar">
-          <p id="status">Memuat…</p>
+          <div class="status-row">
+            <p id="status">Memuat…</p>
+            <button type="button" class="primary filters-open" id="btnOpenFilters">Filter</button>
+          </div>
           <div id="loadProgress" class="load-progress" hidden>
             <div class="load-progress-bar" id="loadProgressBar"></div>
           </div>

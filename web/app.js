@@ -80,6 +80,10 @@ const els = {
   updateBannerText: $("#updateBannerText"),
   btnReloadData: $("#btnReloadData"),
   btnDismissUpdate: $("#btnDismissUpdate"),
+  btnOpenFilters: $("#btnOpenFilters"),
+  btnCloseFilters: $("#btnCloseFilters"),
+  filterScrim: $("#filterScrim"),
+  filtersPanel: $("#filtersPanel"),
   list: $("#list"),
   more: $("#more"),
   reset: $("#reset"),
@@ -106,6 +110,22 @@ function syncHeaderOffset() {
   };
   apply();
   requestAnimationFrame(apply);
+}
+
+function isMobileFilters() {
+  return window.matchMedia("(max-width: 900px)").matches;
+}
+
+function openFilters() {
+  document.body.classList.add("filters-open");
+  if (els.filterScrim) els.filterScrim.hidden = false;
+  els.btnOpenFilters?.setAttribute("aria-expanded", "true");
+}
+
+function closeFilters() {
+  document.body.classList.remove("filters-open");
+  if (els.filterScrim) els.filterScrim.hidden = true;
+  els.btnOpenFilters?.setAttribute("aria-expanded", "false");
 }
 
 function fmtMoney(n) {
@@ -889,10 +909,20 @@ function bind() {
     const b = e.target.closest(".tab");
     if (b) loadEvent(b.dataset.id, { keepFilters: true });
   });
+  els.btnOpenFilters?.addEventListener("click", openFilters);
+  els.btnCloseFilters?.addEventListener("click", closeFilters);
+  els.filterScrim?.addEventListener("click", closeFilters);
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.body.classList.contains("filters-open")) closeFilters();
+  });
+  window.matchMedia("(max-width: 900px)").addEventListener("change", (e) => {
+    if (!e.matches) closeFilters();
+  });
   els.apply.addEventListener("click", () => {
     for (const name of ["jabatan", "instansi"]) clearExactIfEdited(name);
     closeAllCombos();
     applyFilter();
+    if (isMobileFilters()) closeFilters();
   });
   els.reset.addEventListener("click", () => {
     for (const id of [
@@ -912,6 +942,7 @@ function bind() {
     renderExcludeChips();
     closeAllCombos();
     applyFilter();
+    if (isMobileFilters()) closeFilters();
   });
   for (const el of [els.qLokasi, els.qPendidikan]) {
     el.addEventListener("keydown", (e) => {
