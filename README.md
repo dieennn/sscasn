@@ -25,10 +25,12 @@ Atau tombol **Sync data** di UI saat pakai `serve.mjs` (PIN di `.sync-pin` / env
 
 ## Deploy GitHub Pages
 
-1. Buat repo, push branch `main`.
-2. Settings → Pages → **GitHub Actions**.
-3. Workflow `Deploy GitHub Pages` jalan otomatis saat `web/` berubah.
-4. Update data: Actions → **Sync formasi BKN** → Run workflow (manual).
+Repo: https://github.com/dieennn/sscasn  
+Site (setelah Pages aktif): https://dieennn.github.io/sscasn/
+
+1. Repo Settings → Pages → Source: **GitHub Actions**.
+2. Actions → **Deploy GitHub Pages** → Run workflow (atau push ke `web/`).
+3. Update data: Actions → **Sync formasi BKN** → Run workflow (manual).
 
 Setelah sync sukses, Action commit `web/data/` + `meta.json`; workflow Pages deploy ulang.
 
@@ -39,7 +41,7 @@ Setelah sync sukses, Action commit `web/data/` + `meta.json`; workflow Pages dep
 Contoh:
 
 ```
-https://<user>.github.io/<repo>/?e=<event_id>&lokasi=semarang&pendidikan=sistem+informasi
+https://dieennn.github.io/sscasn/?e=01a1f6d0-b9de-7098-8ffc-ea929f5ad285&lokasi=semarang&pendidikan=sistem+informasi
 ```
 
 Param: `e`, `lokasi`, `jabatan`, `pendidikan`, `instansi`, `jobdesc`, `jenis`, `disabilitas`, `exclude` (bisa berulang).
